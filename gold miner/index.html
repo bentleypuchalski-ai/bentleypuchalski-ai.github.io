@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Charlie Kirky Gold Miner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Goldman:wght@400;700&family=Outfit:wght@300;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #ffcc00; --dark: #050507; --panel: rgba(15, 15, 20, 0.95);
+            --accent: #00f2ff; --prestige: #a04ef6; --fury: #ff3c00; --win: #2ecc71;
+            --ultra: #9b59b6; --divine: linear-gradient(135deg, #a04ef6 0%, #e84393 100%);
+            --dev-bg: rgba(20, 20, 25, 0.98); --boss: #ff0055;
+        }
+        * { box-sizing: border-box; }
+        body {
+            background: radial-gradient(circle at center, #1a1a2e 0%, #050507 100%);
+            color: #fff; font-family: 'Outfit', sans-serif;
+            margin: 0; display: flex; height: 100vh; overflow: hidden; user-select: none;
+        }
+        #bg-fx {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: radial-gradient(var(--accent) 1px, transparent 1px);
+            background-size: 50px 50px; opacity: 0.1; z-index: -1; transition: transform 0.5s;
+        }
+        .viewport { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: 10px; overflow-y: auto; }
+        #battle-view { display: none; background: rgba(0,0,0,0.95); z-index: 1000; position: fixed; inset: 0; }
+        @media (max-width: 1200px) {
+            #sidebar { width: 350px; }
+            .coin { width: 180px !important; height: 180px !important; font-size: 60px !important; }
+            .coin-wrapper { width: 250px !important; height: 250px !important; }
+            #playtime-display { right: 360px !important; font-size: 0.7rem; }
+            #dev-toggle, #dev-panel { right: 360px !important; }
+            .header-area { top: 10px; }
+            #mine-name-display { font-size: 1.2rem; }
+        }
+        @media (max-width: 900px) {
+            body { flex-direction: column; }
+            #sidebar { width: 100%; max-height: 40vh; border-left: none; border-top: 2px solid #222; }
+            .viewport { padding: 5px; }
+            #playtime-display { right: 10px !important; top: 10px; font-size: 0.65rem; padding: 5px 10px; }
+            #dev-toggle, #dev-panel { right: 10px !important; top: 50px; }
+            .coin { width: 150px !important; height: 150px !important; font-size: 50px !important; }
+            .coin-wrapper { width: 200px !important; height: 200px !important; }
+            .ascend-box { width: 220px; padding: 15px; margin-top: 15px; }
+            #mine-name-display { font-size: 1rem; }
+            .battle-grid { grid-template-columns: 1fr; gap: 20px; width: 95%; }
+        }
+        @media (max-width: 600px) {
+            #gold-display { font-size: 2rem !important; }
+            .tab { font-size: 0.65rem; padding: 10px; }
+            .coin { width: 120px !important; height: 120px !important; font-size: 40px !important; }
+            .coin-wrapper { width: 160px !important; height: 160px !important; }
+            .ascend-box { width: 180px; }
+            #mine-name-display { font-size: 0.85rem; }
+        }
+        #offline-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.95); z-index: 6000; display: none; align-items: center; justify-content: center; padding: 20px; }
+        .offline-box { background: var(--panel); border: 3px solid var(--gold); border-radius: 20px; padding: 40px; text-align: center; min-width: 300px; max-width: 90%; }
+        .offline-box h2 { font-family: 'Goldman'; color: var(--gold); margin-bottom: 20px; }
+        .offline-amount { font-size: clamp(2rem, 5vw, 3rem); color: var(--win); font-weight: bold; margin: 20px 0; }
+        .claim-btn { background: var(--divine); border: none; color: white; padding: 15px 40px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 1.1rem; transition: 0.3s; }
+        .claim-btn:hover { transform: scale(1.05); }
+        .header-area { position: absolute; top: 10px; left: 0; width: 100%; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        #mine-name-display { font-family: 'Goldman'; font-size: clamp(1rem, 2.5vw, 1.5rem); color: var(--gold); text-transform: uppercase; letter-spacing: 2px; cursor: pointer; white-space: nowrap; }
+        #playtime-display { font-family: 'Goldman'; font-size: clamp(0.6rem, 1.5vw, 0.8rem); color: var(--accent); background: var(--panel); padding: 5px 12px; border-radius: 8px; border: 1px solid rgba(0, 242, 255, 0.2); }
+        .coin-wrapper { position: relative; width: 300px; height: 300px; display: flex; align-items: center; justify-content: center; }
+        .coin { width: 220px; height: 220px; border-radius: 50%; border: 6px solid #eec100; background: radial-gradient(circle at 30% 30%, #fff6a1, var(--gold) 60%, #8a6d00); box-shadow: 0 0 40px rgba(238, 193, 0, 0.3); cursor: pointer; z-index: 5; transition: transform 0.1s; display: flex; align-items: center; justify-content: center; font-family: 'Goldman'; font-size: 80px; color: rgba(0,0,0,0.1); }
+        .coin.on-cd { filter: brightness(0.6); transform: scale(0.95); }
+        .coin:active { transform: scale(0.9); }
+        .cd-svg { position: absolute; transform: rotate(-90deg); pointer-events: none; z-index: 6; }
+        .cd-circle { fill: none; stroke: var(--accent); stroke-width: 8; stroke-dasharray: 628; stroke-dashoffset: 628; transition: stroke-dashoffset 0.1s linear; }
+        .fury-active #bg-fx { opacity: 0.4; transform: scale(1.5) rotate(10deg); background-image: radial-gradient(var(--fury) 2px, transparent 2px); }
+        .fury-active .coin { animation: furyPulse 0.5s infinite alternate; border-color: var(--fury); }
+        .ultra-active #bg-fx { opacity: 0.6; transform: scale(1.8) rotate(15deg); background-image: radial-gradient(var(--ultra) 3px, transparent 3px); }
+        .ultra-active .coin { animation: ultraPulse 0.3s infinite alternate; border-color: var(--ultra); }
+        @keyframes furyPulse { from { box-shadow: 0 0 20px var(--fury); } to { box-shadow: 0 0 80px var(--fury); } }
+        @keyframes ultraPulse { from { box-shadow: 0 0 40px var(--ultra); } to { box-shadow: 0 0 120px var(--ultra); } }
+        #sidebar { width: 450px; background: var(--panel); border-left: 2px solid #222; display: flex; flex-direction: column; backdrop-filter: blur(10px); }
+        .tabs { display: flex; border-bottom: 1px solid #333; }
+        .tab { flex: 1; padding: 15px; text-align: center; cursor: pointer; font-size: 0.75rem; font-weight: bold; opacity: 0.5; transition: 0.3s; }
+        .tab.active { opacity: 1; color: var(--gold); border-bottom: 3px solid var(--gold); background: rgba(255,204,0,0.05); }
+        #list-container { flex-grow: 1; overflow-y: auto; padding: 15px; }
+        .card { background: rgba(255,255,255,0.03); padding: 15px; margin-bottom: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); cursor: pointer; transition: all 0.2s; }
+        .card.locked { opacity: 0.3; filter: grayscale(1); cursor: not-allowed; }
+        .card.buyable { border-color: var(--gold); background: rgba(255, 204, 0, 0.1); }
+        .card.buyable:hover { transform: translateX(5px); background: rgba(255, 204, 0, 0.2); }
+        .card.boss { border: 2px solid var(--boss); background: rgba(255, 0, 85, 0.1); }
+        .card.boss.buyable:hover { background: rgba(255, 0, 85, 0.2); }
+        .card-h { display: flex; justify-content: space-between; font-weight: 900; color: var(--gold); pointer-events: none; }
+        .card-sub { font-size: 0.75rem; color: var(--accent); margin-top: 5px; pointer-events: none; }
+        .boss-badge { display: inline-block; background: var(--boss); color: white; padding: 2px 8px; border-radius: 4px; font-size: 0.6rem; font-weight: bold; margin-left: 8px; }
+        .tier-display { background: rgba(255,255,255,0.05); padding: 15px; margin-bottom: 15px; border-radius: 10px; border: 2px solid var(--prestige); text-align: center; }
+        .tier-name { font-family: 'Goldman'; font-size: 1.2rem; color: var(--prestige); margin-bottom: 5px; }
+        .ascend-box { margin-top: 30px; background: rgba(255,255,255,0.05); padding: 20px; border-radius: 15px; border: 1px solid var(--prestige); width: 280px; text-align: center; }
+        .ascend-btn { background: var(--divine); border: none; color: #fff; padding: 12px 25px; border-radius: 8px; cursor: pointer; font-weight: 900; width: 100%; transition: 0.3s; box-shadow: 0 4px 15px rgba(160, 78, 246, 0.4); }
+        .ascend-btn:disabled { filter: grayscale(1); opacity: 0.5; cursor: not-allowed; }
+        .ascend-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(160, 78, 246, 0.6); }
+        .battle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; width: 80%; }
+        .fighter { display: flex; flex-direction: column; align-items: center; padding: 20px; border-radius: 20px; background: rgba(255,255,255,0.05); position: relative; }
+        .prog-bg { width: 100%; height: 10px; background: #000; border-radius: 5px; margin-top: 10px; overflow: hidden; }
+        .prog-fill { height: 100%; background: var(--win); width: 0%; transition: 0.1s; }
+        .f-text { position: absolute; pointer-events: none; animation: float 0.6s forwards; font-weight: 900; z-index: 2000; }
+        @keyframes float { to { transform: translateY(-100px); opacity: 0; } }
+        #penalty-msg { color: var(--fury); font-weight: 900; font-size: 1.2rem; position: absolute; top: -40px; display: none; }
+        #dev-panel { position: fixed; top: 10px; right: 460px; width: 220px; background: var(--dev-bg); border: 2px solid #ff0055; border-radius: 10px; padding: 15px; z-index: 3000; display: none; box-shadow: 0 0 20px #ff005555; }
+        .dev-btn { width: 100%; background: #333; border: 1px solid #555; color: #0f0; padding: 5px; margin-bottom: 5px; font-family: monospace; cursor: pointer; text-align: left; font-size: 0.7rem; }
+        .dev-btn:hover { background: #444; }
+        #password-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 4000; display: none; align-items: center; justify-content: center; padding: 20px; }
+        .password-box { background: var(--dev-bg); border: 2px solid #ff0055; border-radius: 15px; padding: 30px; text-align: center; min-width: 300px; max-width: 90%; }
+        .password-box input { width: 100%; padding: 10px; margin: 15px 0; font-size: 1rem; background: #222; border: 1px solid #555; color: #fff; border-radius: 5px; }
+        .password-box button { padding: 10px 20px; margin: 5px; cursor: pointer; border-radius: 5px; border: none; font-weight: bold; }
+        .password-box button:first-of-type { background: #0f0; color: #000; }
+        .password-box button:last-of-type { background: #f00; color: #fff; }
+        #name-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 5000; display: none; align-items: center; justify-content: center; padding: 20px; }
+        .name-box { background: var(--panel); border: 2px solid var(--gold); border-radius: 15px; padding: 30px; text-align: center; min-width: 300px; max-width: 90%; }
+        .name-box h2 { color: var(--gold); font-family: 'Goldman'; margin-bottom: 20px; }
+        .name-box input { width: 100%; padding: 10px; margin: 15px 0; font-size: 1rem; background: #222; border: 1px solid #555; color: #fff; border-radius: 5px; }
+        .name-box button { padding: 10px 20px; margin: 5px; cursor: pointer; border-radius: 5px; border: none; font-weight: bold; }
+        .name-box button:first-of-type { background: var(--gold); color: #000; }
+        .name-box button:last-of-type { background: #f00; color: #fff; }
+    </style>
+</head>
+<body id="body-tag">
+
+<div id="offline-modal">
+    <div class="offline-box">
+        <h2>WELCOME BACK!</h2>
+        <p style="color: #aaa;">You were offline for <span id="offline-time">0</span></p>
+        <div class="offline-amount" id="offline-amount">+0</div>
+        <p style="color: #888;">Offline Earnings (50% of GPS)</p>
+        <button class="claim-btn" onclick="claimOfflineEarnings()">CLAIM EARNINGS</button>
+    </div>
+</div>
+
+<div id="name-modal">
+    <div class="name-box">
+        <h2>NAME YOUR MINE</h2>
+        <p style="color: #aaa; font-size: 0.8rem;">Enter a custom name for your mine</p>
+        <input type="text" id="name-input" placeholder="Enter mine name" maxlength="20">
+        <div>
+            <button onclick="submitMineName()">SUBMIT</button>
+            <button onclick="closeNameModal()">CANCEL</button>
+        </div>
+    </div>
+</div>
+
+<div id="dev-panel">
+    <div style="color: #ff0055; font-weight: bold; margin-bottom: 10px; font-size: 0.8rem;">CHEATS / TESTING</div>
+    <button class="dev-btn" onclick="gold += 1000000; saveGame(); updateUI();">💰 +1M Gold</button>
+    <button class="dev-btn" onclick="gold += 1000000000; saveGame(); updateUI();">💎 +1B Gold</button>
+    <button class="dev-btn" onclick="gpc *= 10; saveGame(); updateUI();">⚡ 10x Multiplier</button>
+    <button class="dev-btn" onclick="cd = 0; saveGame(); updateUI();">⌛ Zero Cooldown</button>
+    <button class="dev-btn" onclick="startFury();">🔥 Force Hyper-Fury</button>
+    <button class="dev-btn" onclick="startUltraFury();">💜 Force Ultra-Fury</button>
+    <button class="dev-btn" onclick="pMult *= 2; saveGame(); updateUI();">📈 Double Multiplier</button>
+    <button class="dev-btn" onclick="forceAscend()">🔱 Instant Ascend</button>
+    <button class="dev-btn" onclick="unAscend()">🔱 Unascend (Decrease Level)</button>
+    <button class="dev-btn" onclick="unlockAllTiers()">🔓 Unlock All Tiers</button>
+    <div style="margin-top: 10px; padding: 5px; background: rgba(0,0,0,0.3); border-radius: 5px;">
+        <input type="number" id="dev-gold-input" placeholder="Amount..." style="width: 100px; background: #222; color: #0f0; border: 1px solid #555; font-size: 0.7rem; padding: 2px;">
+        <button class="dev-btn" style="width: auto; display: inline-block; margin: 0;" onclick="setGoldFromDev()">SET GOLD</button>
+    </div>
+    <button class="dev-btn" style="color: #ff3c00; border-color: #ff3c00; margin-top: 10px; font-weight: bold; text-align: center;" onclick="closeAndLockDevPanel()">❌ CLOSE & LOCK PANEL</button>
+</div>
+
+<div id="password-modal">
+    <div class="password-box">
+        <h2 style="color: #ff0055; font-family: 'Goldman';">DEV ACCESS</h2>
+        <p style="color: #aaa; font-size: 0.8rem;">Enter Password</p>
+        <input type="password" id="password-input" placeholder="••••••••••••••••••">
+        <div>
+            <button onclick="checkPassword()">SUBMIT</button>
+            <button onclick="closePasswordPrompt()">CANCEL</button>
+        </div>
+    </div>
+</div>
+
+<div id="bg-fx"></div>
+
+<div id="game-view" class="viewport">
+    <div id="playtime-display">TIME: 0h 0m 0s</div>
+    <div class="header-area">
+        <div id="mine-name-display" onclick="changeMineName()">_____'S MINE</div>
+        <div style="font-size: 0.7rem; color: var(--accent); opacity: 0.8;">MULTI: <span id="display-mult">1.0</span>x</div>
+    </div>
+    <div style="text-align: center; margin-bottom: 20px;">
+        <div id="fury-label" style="font-family: 'Goldman'; color: var(--fury); font-size: 0.8rem;">FURY CHARGE: 0%</div>
+        <div style="width: 250px; height: 6px; background: #111; border-radius: 3px; overflow: hidden; max-width: 90%; margin: 0 auto;">
+            <div id="fury-bar" style="width: 0%; height: 100%; background: var(--fury);"></div>
+        </div>
+    </div>
+    <div class="coin-wrapper">
+        <svg class="cd-svg" width="240" height="240"><circle id="cd-timer-main" class="cd-circle" cx="120" cy="120" r="100"></circle></svg>
+        <div id="main-coin" class="coin" onclick="handleMine(event, false)">$</div>
+    </div>
+    <div class="ascend-box">
+        <div style="font-size: 0.7rem; color: #888; margin-bottom: 5px;">ASCENSION STATUS</div>
+        <div id="prestige-lvl" style="color:var(--prestige); font-weight:bold; font-size: 1.2rem; margin-bottom: 15px;">Bronze Beginner</div>
+        <button id="ascend-btn-ui" onclick="tryAscend()" class="ascend-btn">🔱 ASCEND (Cost: 50k)</button>
+        <div id="ascend-progress" style="font-size: 0.65rem; color: #aaa; margin-top: 8px;">Next: 0% towards Ascension</div>
+    </div>
+</div>
+
+<div id="battle-view" class="viewport">
+    <h1 style="color: var(--fury); font-family: 'Goldman';">WAGER BATTLE</h1>
+    <div class="battle-grid">
+        <div class="fighter" id="player-side">
+            <div id="penalty-msg">OVERHEAT! +0.25s</div>
+            <h3>YOU</h3>
+            <div class="coin-wrapper" style="width:160px; height:160px;">
+                <svg class="cd-svg" width="160" height="160"><circle id="cd-timer-battle" class="cd-circle" cx="80" cy="80" r="65" style="stroke-dasharray: 408; stroke-dashoffset: 408;"></circle></svg>
+                <div id="battle-coin" class="coin" style="width:130px; height:130px; font-size:40px;" onclick="handleMine(event, true)">$</div>
+            </div>
+            <div id="p-race-val" style="margin-top:10px;">0 / 100</div>
+            <div class="prog-bg"><div id="p-race-fill" class="prog-fill"></div></div>
+        </div>
+        <div class="fighter" id="bot-side">
+            <h3 id="bot-name">BOT</h3>
+            <div class="coin" style="width:130px; height:130px; font-size:40px;">$</div>
+            <div id="b-race-val" style="margin-top:10px;">0 / 100</div>
+            <div class="prog-bg"><div id="b-race-fill" class="prog-fill" style="background:var(--fury)"></div></div>
+            <div id="bot-stats" style="font-size:0.6rem; color:#aaa; margin-top:10px;"></div>
+        </div>
+    </div>
+    <div id="battle-msg" style="margin-top:20px; font-size:1.5rem; font-weight:bold;">READY?</div>
+</div>
+
+<div id="sidebar">
+    <div style="padding: 25px 25px 15px;">
+        <div id="gold-display" style="font-family:'Goldman'; font-size: 3rem; color: var(--gold);">0</div>
+        <div style="font-size: 0.8rem; color: #888;">CLICK: <span id="stat-gpc">1</span> | AUTO: <span id="stat-gps">0</span></div>
+    </div>
+    <div class="tabs">
+        <div class="tab active" id="tab-upgrades" onclick="setTab('upgrades')">UPGRADES</div>
+        <div class="tab" id="tab-shop" onclick="setTab('shop')">SHOP</div>
+        <div class="tab" id="tab-skins" onclick="setTab('skins')">SKINS</div>
+        <div class="tab" id="tab-arena" onclick="setTab('arena')">ARENA</div>
+    </div>
+    <div id="list-container"></div>
+</div>
+
+<div style="position: fixed; bottom: 20px; left: 20px; z-index: 99999;">
+    <button onclick="nuclearReset()" style="background: #ff0000; color: white; border: 2px solid #fff; padding: 12px 20px; border-radius: 8px; font-family: 'Goldman'; cursor: pointer; font-weight: bold; font-size: 14px; box-shadow: 0 0 20px rgba(255,0,0,0.5);">
+        RESET ALL PROGRESS
+    </button>
+</div>
+
+<script>
+    const SAVE_KEY = 'CharlieKirkyMiner_save';
+
+    let gold = 0, gpc = 1, gps = 0, cd = 500, lastC = 0, pMult = 1, fury = 0, isFury = false, isUltra = false;
+    let currentTab = 'upgrades', prestigeCount = 0, currentPenalty = 0;
+    let inBattle = false, pRace = 0, bRace = 0, battleTarget = 0;
+    let mineName = "", devUnlocked = false;
+    let unlockedTiers = [0], currentTier = 0;
+    let furyCount = 0, playtime = 0, lastSaveTime = Date.now();
+    let offlineEarnings = 0;
+    let allTierUpgrades = {};
+    let upgradeData = [];
+    let bots = [];
+    let playtimeInterval = null;
+    let spacePressed = false;
+
+    const DEV_PASSWORD = "dxvx1105009dxvx";
+    const forbidden = ["fuck", "shit", "ass", "bitch", "nigger", "retard", "crap", "dick", "pussy", "cock", "cohlson"];
+
+    function saveGame() {
+        allTierUpgrades[currentTier] = upgradeData.map(u => u.lv);
+        const saveData = {
+            gold, gpc, gps, cd, pMult, prestigeCount, mineName, devUnlocked,
+            unlockedTiers, currentTier, furyCount, playtime,
+            lastSaveTime: Date.now(),
+            allTierUpgrades,
+            skins: skins.map(s => s.o)
+        };
+        try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+        } catch(e) { console.warn('Save failed:', e); }
+    }
+
+    function loadGame() {
+        let saveData = null;
+        try {
+            const raw = localStorage.getItem(SAVE_KEY);
+            if (raw) saveData = JSON.parse(raw);
+        } catch(e) { console.warn('Load failed:', e); }
+
+        if (saveData) {
+            gold = saveData.gold || 0;
+            gpc = saveData.gpc || 1;
+            gps = saveData.gps || 0;
+            cd = saveData.cd || 500;
+            pMult = saveData.pMult || 1;
+            fury = 0; isFury = false; isUltra = false;
+            prestigeCount = saveData.prestigeCount || 0;
+            mineName = saveData.mineName || "";
+            devUnlocked = saveData.devUnlocked || false;
+            unlockedTiers = saveData.unlockedTiers || [0];
+            currentTier = saveData.currentTier || 0;
+            furyCount = saveData.furyCount || 0;
+            playtime = saveData.playtime || 0;
+            lastSaveTime = saveData.lastSaveTime || Date.now();
+            allTierUpgrades = saveData.allTierUpgrades || {};
+            const offlineTime = (Date.now() - lastSaveTime) / 1000;
+            if (offlineTime > 60) {
+                offlineEarnings = Math.floor((gps * pMult * 0.5) * offlineTime);
+                showOfflineEarnings(offlineTime);
+            }
+            loadTierUpgrades(currentTier);
+            if (saveData.skins) {
+                saveData.skins.forEach((owned, i) => { if (skins[i]) skins[i].o = owned; });
+            }
+        } else {
+            resetGameState();
+        }
+        renderList();
+        updateUI();
+        startPlaytimeCounter();
+    }
+
+    function nuclearReset() {
+        if (!confirm('Reset ALL progress? This cannot be undone!')) return;
+        localStorage.removeItem(SAVE_KEY);
+        resetGameState();
+        renderList();
+        updateUI();
+        spawnText(window.innerWidth/2, window.innerHeight/2, "RESET!", "#f00");
+    }
+
+    setInterval(() => { saveGame(); }, 100);
+    window.addEventListener('beforeunload', () => saveGame());
+
+    const tierData = [
+        { name: "Bronze Age", cost: 0 },
+        { name: "Iron Epoch", cost: 400000 },
+        { name: "Silver Era", cost: 90000000 },
+        { name: "Gold Rush", cost: 120000000000 },
+        { name: "Platinum Period", cost: 24000000000000 },
+        { name: "Diamond Dynasty", cost: 5600000000000000 },
+        { name: "Emerald Empire", cost: 22000000000000000 },
+        { name: "Ruby Reign", cost: 300000000000000000000 },
+        { name: "Sapphire Sovereignty", cost: 20000000000000000000000 },
+        { name: "Mythril Millennium", cost: 1600000000000000000000000 }
+    ];
+
+    const ascensionTiers = [
+        { name: "Bronze Beginner 0/25", cost: 10000000 },
+        { name: "Copper Collector 2/25", cost: 50000000 },
+        { name: "Iron Investor 3/25", cost: 250000000 },
+        { name: "Steel Saver 4/25", cost: 25000000000 },
+        { name: "Silver Seeker 5/25", cost: 1250000000000 },
+        { name: "Gold Gatherer 6/25", cost: 6250000000000 },
+        { name: "Platinum Pioneer 7/25", cost: 312500000000000 },
+        { name: "Diamond Dealer 8/25", cost: 15625000000000000 },
+        { name: "Emerald Elite 9/25", cost: 78125000000000000 },
+        { name: "Ruby Royal 10/25", cost: 390625000000000000 },
+        { name: "Sapphire Supreme 11/25", cost: 1953125000000000000 },
+        { name: "Topaz Titan 12/25", cost: 9765625000000000000 },
+        { name: "Amethyst Ascendant 13/25", cost: 48828125000000000000 },
+        { name: "Opal Overlord 14/25", cost: 244140625000000000000 },
+        { name: "Pearl Prophet 15/25", cost: 12207031250000000000000 },
+        { name: "Jade Judge 16/25", cost: 6103515625000000000000 },
+        { name: "Quartz Quasar 17/25", cost: 30517578125000000000000 },
+        { name: "Onyx Oracle 18/25", cost: 152587890625000000000000 },
+        { name: "Obsidian Omnarch 19/25", cost: 762939453125000000000000 },
+        { name: "Crystal Cosmos 20/25", cost: 3814697265625000000000000 },
+        { name: "Prism Primordial 21/25", cost: 19073486328125000000000000 },
+        { name: "Aurum Absolute 22/25", cost: 95367431640625000000000000 },
+        { name: "Gilded God 23/25", cost: 476837158203125000000000000 },
+        { name: "Golden Sovereign 24/25", cost: 23841857910156250000000000000 },
+        { name: "Eternal Aureus 25/25", cost: 11920928955078125000000000000000 }
+    ];
+
+    const upgradesByTier = [
+        [
+            { n: "Bronze Wedge", c: 20, b: 1, t: 'c' },
+            { n: "Copper Gear", c: 100, b: 2, t: 'a' },
+            { n: "Quick Bronze", c: 250, b: 0.95, t: 'cd' },
+            { n: "Bronze Hammer", c: 600, b: 8, t: 'c' },
+            { n: "Tin Helper", c: 1500, b: 15, t: 'a' },
+            { n: "Swift Copper", c: 4000, b: 0.9, t: 'cd' },
+            { n: "Bronze Chisel", c: 10000, b: 40, t: 'c' },
+            { n: "Bronze Automaton", c: 25000, b: 80, t: 'a' },
+            { n: "Rapid Bronze", c: 65000, b: 0.85, t: 'cd' },
+            { n: "Ancient Bronze Relic", c: 180000, b: 200, t: 'c' }
+        ],
+        [
+            { n: "Iron Pick", c: 2000000, b: 350, t: 'c' },
+            { n: "Iron Piston", c: 3500000, b: 500, t: 'a' },
+            { n: "Speedy Iron", c: 6000000, b: 0.8, t: 'cd' },
+            { n: "Steel Drill", c: 10000000, b: 1500, t: 'c' },
+            { n: "Iron Factory", c: 18000000, b: 2500, t: 'a' },
+            { n: "Hasty Steel", c: 32000000, b: 0.75, t: 'cd' },
+            { n: "Iron Excavator", c: 56000000, b: 8000, t: 'c' },
+            { n: "Steel Mill", c: 100000000, b: 14000, t: 'a' },
+            { n: "Blazing Iron", c: 180000000, b: 0.7, t: 'cd' },
+            { n: "Legendary Iron Core", c: 320000000, b: 50000, t: 'c' }
+        ],
+        [
+            { n: "Silver Striker", c: 450000000, b: 90000, t: 'c' },
+            { n: "Silver Mint", c: 700000000, b: 140000, t: 'a' },
+            { n: "Quick Silver", c: 1100000000, b: 0.65, t: 'cd' },
+            { n: "Electrum Breaker", c: 1700000000, b: 400000, t: 'c' },
+            { n: "Silver Refinery", c: 2700000000, b: 650000, t: 'a' },
+            { n: "Mercury Speed", c: 4300000000, b: 0.6, t: 'cd' },
+            { n: "Moonlight Hammer", c: 6800000000, b: 1800000, t: 'c' },
+            { n: "Silver Foundry", c: 11000000000, b: 3000000, t: 'a' },
+            { n: "Lightning Silver", c: 17500000000, b: 0.55, t: 'cd' },
+            { n: "Divine Silver Artifact", c: 28000000000, b: 12000000, t: 'c' }
+        ],
+        [
+            { n: "Golden Pickaxe", c: 60000000000, b: 25000000, t: 'c' },
+            { n: "Gold Processor", c: 100000000000, b: 45000000, t: 'a' },
+            { n: "Gilded Speed", c: 165000000000, b: 0.5, t: 'cd' },
+            { n: "24K Crusher", c: 270000000000, b: 120000000, t: 'c' },
+            { n: "Gold Forge", c: 450000000000, b: 200000000, t: 'a' },
+            { n: "Aurum Velocity", c: 750000000000, b: 0.45, t: 'cd' },
+            { n: "Midas Drill", c: 1250000000000, b: 600000000, t: 'c' },
+            { n: "Golden Empire", c: 2100000000000, b: 1100000000, t: 'a' },
+            { n: "Flash Gold", c: 3500000000000, b: 0.4, t: 'cd' },
+            { n: "King's Golden Crown", c: 5900000000000, b: 4500000000, t: 'c' }
+        ],
+        [
+            { n: "Platinum Excavator", c: 12000000000000, b: 9000000000, t: 'c' },
+            { n: "Platinum Facility", c: 20000000000000, b: 16000000000, t: 'a' },
+            { n: "Platinum Rush", c: 34000000000000, b: 0.35, t: 'cd' },
+            { n: "White Gold Titan", c: 57000000000000, b: 50000000000, t: 'c' },
+            { n: "Platinum Complex", c: 96000000000000, b: 90000000000, t: 'a' },
+            { n: "Sonic Platinum", c: 162000000000000, b: 0.3, t: 'cd' },
+            { n: "Iridium Smasher", c: 275000000000000, b: 280000000000, t: 'c' },
+            { n: "Platinum Dynasty", c: 465000000000000, b: 520000000000, t: 'a' },
+            { n: "Warp Platinum", c: 790000000000000, b: 0.25, t: 'cd' },
+            { n: "Royal Platinum Scepter", c: 1340000000000000, b: 2000000000000, t: 'c' }
+        ],
+        [
+            { n: "Diamond Laser", c: 2800000000000000, b: 4200000000000, t: 'c' },
+            { n: "Diamond Synthesizer", c: 4750000000000000, b: 7500000000000, t: 'a' },
+            { n: "Crystal Speed", c: 8100000000000000, b: 0.22, t: 'cd' },
+            { n: "Brilliant Crusher", c: 13700000000000000, b: 24000000000000, t: 'c' },
+            { n: "Diamond Constellation", c: 23300000000000000, b: 43000000000000, t: 'a' },
+            { n: "Prismatic Velocity", c: 39600000000000000, b: 0.2, t: 'cd' },
+            { n: "Quantum Diamond", c: 67300000000000000, b: 140000000000000, t: 'c' },
+            { n: "Crystal Universe", c: 114400000000000000, b: 260000000000000, t: 'a' },
+            { n: "Photon Diamond", c: 194500000000000000, b: 0.18, t: 'cd' },
+            { n: "Eternal Diamond Heart", c: 330700000000000000, b: 1000000000000000, t: 'c' }
+        ],
+        [
+            { n: "Emerald Vortex", c: 700000000000000000, b: 2100000000000000, t: 'c' },
+            { n: "Emerald Matrix", c: 1190000000000000000, b: 3800000000000000, t: 'a' },
+            { n: "Verdant Haste", c: 2020000000000000000, b: 0.16, t: 'cd' },
+            { n: "Jade Colossus", c: 3430000000000000000, b: 12500000000000000, t: 'c' },
+            { n: "Emerald Nexus", c: 5830000000000000000, b: 23000000000000000, t: 'a' },
+            { n: "Green Lightning", c: 9910000000000000000, b: 0.14, t: 'cd' },
+            { n: "Forest Titan", c: 16850000000000000000, b: 75000000000000000, t: 'c' },
+            { n: "Emerald Cosmos", c: 28650000000000000000, b: 140000000000000000, t: 'a' },
+            { n: "Nature's Fury", c: 48700000000000000000, b: 0.12, t: 'cd' },
+            { n: "Gaia's Emerald Throne", c: 82800000000000000000, b: 550000000000000000, t: 'c' }
+        ],
+        [
+            { n: "Ruby Inferno", c: 175000000000000000000, b: 1150000000000000000, t: 'c' },
+            { n: "Crimson Generator", c: 298000000000000000000, b: 2100000000000000000, t: 'a' },
+            { n: "Scarlet Flash", c: 507000000000000000000, b: 0.1, t: 'cd' },
+            { n: "Blood Diamond Drill", c: 862000000000000000000, b: 6900000000000000000, t: 'c' },
+            { n: "Ruby Supernova", c: 1465000000000000000000, b: 13000000000000000000, t: 'a' },
+            { n: "Blazing Ruby", c: 2491000000000000000000, b: 0.09, t: 'cd' },
+            { n: "Magma Titan", c: 4235000000000000000000, b: 43000000000000000000, t: 'c' },
+            { n: "Ruby Singularity", c: 7200000000000000000000, b: 80000000000000000000, t: 'a' },
+            { n: "Phoenix Speed", c: 12240000000000000000000, b: 0.08, t: 'cd' },
+            { n: "Emperor's Ruby Crown", c: 20810000000000000000000, b: 320000000000000000000, t: 'c' }
+        ],
+        [
+            { n: "Sapphire Tsunami", c: 44000000000000000000000, b: 670000000000000000000, t: 'c' },
+            { n: "Azure Hypercore", c: 75000000000000000000000, b: 1250000000000000000000, t: 'a' },
+            { n: "Ocean's Swiftness", c: 127500000000000000000000, b: 0.07, t: 'cd' },
+            { n: "Tidal Breaker", c: 217000000000000000000000, b: 4100000000000000000000, t: 'c' },
+            { n: "Sapphire Galaxy", c: 369000000000000000000000, b: 7700000000000000000000, t: 'a' },
+            { n: "Deep Blue Speed", c: 627000000000000000000000, b: 0.06, t: 'cd' },
+            { n: "Leviathan Drill", c: 1066000000000000000000000, b: 25500000000000000000000, t: 'c' },
+            { n: "Sapphire Dimension", c: 1812000000000000000000000, b: 48000000000000000000000, t: 'a' },
+            { n: "Tsunami Velocity", c: 3081000000000000000000000, b: 0.05, t: 'cd' },
+            { n: "Poseidon's Trident", c: 5238000000000000000000000, b: 190000000000000000000000, t: 'c' }
+        ],
+        [
+            { n: "Mythril Singularity", c: 11000000000000000000000000, b: 400000000000000000000000, t: 'c' },
+            { n: "Celestial Forge", c: 18700000000000000000000000, b: 750000000000000000000000, t: 'a' },
+            { n: "Cosmic Rapidity", c: 31800000000000000000000000, b: 0.04, t: 'cd' },
+            { n: "Starbreaker Prime", c: 54100000000000000000000000, b: 2500000000000000000000000, t: 'c' },
+            { n: "Universal Engine", c: 92000000000000000000000000, b: 4700000000000000000000000, t: 'a' },
+            { n: "Void Acceleration", c: 156400000000000000000000000, b: 0.03, t: 'cd' },
+            { n: "Reality Shatterer", c: 265900000000000000000000000, b: 15600000000000000000000000, t: 'c' },
+            { n: "Infinity Generator", c: 452000000000000000000000000, b: 29500000000000000000000000, t: 'a' },
+            { n: "Godspeed Mythril", c: 768500000000000000000000000, b: 0.02, t: 'cd' },
+            { n: "Omega Mythril Throne", c: 1306500000000000000000000000, b: 120000000000000000000000000, t: 'c' }
+        ]
+    ];
+
+    const skins = [
+        { n: "Default Gold", c: 0, b1: "#fff6a1", b2: "#ffcc00", b3: "#8a6d00", o: true },
+        { n: "Cyber Neon", c: 1000000, b1: "#00f2ff", b2: "#0066ff", b3: "#001133", o: false },
+        { n: "Blood Ruby", c: 10000000, b1: "#ff5555", b2: "#aa0000", b3: "#330000", o: false },
+        { n: "Frozen Glace", c: 100000000, b1: "#ffffff", b2: "#74b9ff", b3: "#0984e3", o: false },
+        { n: "Abyssal Void", c: 5000000000, b1: "#a29bfe", b2: "#6c5ce7", b3: "#2d3436", o: false },
+        { n: "Dragon Scale", c: 100000000000, b1: "#ffe66d", b2: "#ff6b6b", b3: "#4ecdc4", o: false },
+        { n: "Emerald Dream", c: 10000000000000, b1: "#00ff88", b2: "#00aa55", b3: "#004422", o: false },
+        { n: "Solar Flare", c: 100000000000000, b1: "#ffdd00", b2: "#ff8800", b3: "#ff3300", o: false }
+    ];
+
+    const botsByTier = [
+        [
+            { n: "Bronze Scrapper", w: 500, target: 3000, cps: 300, boss: false },
+            { n: "Copper Miner", w: 2000, target: 10000, cps: 1000, boss: false },
+            { n: "Tin Collector", w: 8000, target: 35000, cps: 3500, boss: false },
+            { n: "Ancient Smith", w: 30000, target: 120000, cps: 12000, boss: false },
+            { n: "BRONZE TYRANT", w: 100000, target: 400000, cps: 40000, boss: true }
+        ],
+        [
+            { n: "Iron Forger", w: 300000, target: 1200000, cps: 120000, boss: false },
+            { n: "Steel Worker", w: 1000000, target: 4000000, cps: 400000, boss: false },
+            { n: "Epoch Machinist", w: 3500000, target: 14000000, cps: 1400000, boss: false },
+            { n: "Iron Warlord", w: 12000000, target: 48000000, cps: 4800000, boss: false },
+            { n: "STEEL COLOSSUS", w: 40000000, target: 160000000, cps: 16000000, boss: true }
+        ],
+        [
+            { n: "Silver Merchant", w: 120000000, target: 500000000, cps: 50000000, boss: false },
+            { n: "Electrum Trader", w: 400000000, target: 1600000000, cps: 160000000, boss: false },
+            { n: "Moonlight Dealer", w: 1400000000, target: 5500000000, cps: 550000000, boss: false },
+            { n: "Silver Baron", w: 4500000000, target: 18000000000, cps: 1800000000, boss: false },
+            { n: "LUNAR EMPEROR", w: 15000000000, target: 60000000000, cps: 6000000000, boss: true }
+        ],
+        [
+            { n: "Gold Prospector", w: 45000000000, target: 180000000000, cps: 18000000000, boss: false },
+            { n: "Midas Apprentice", w: 150000000000, target: 600000000000, cps: 60000000000, boss: false },
+            { n: "Gilded Magnate", w: 500000000000, target: 2000000000000, cps: 200000000000, boss: false },
+            { n: "Golden Emperor", w: 1700000000000, target: 6800000000000, cps: 680000000000, boss: false },
+            { n: "KING MIDAS REBORN", w: 5500000000000, target: 22000000000000, cps: 2200000000000, boss: true }
+        ],
+        [
+            { n: "Platinum Mogul", w: 18000000000000, target: 72000000000000, cps: 7200000000000, boss: false },
+            { n: "White Gold Lord", w: 60000000000000, target: 240000000000000, cps: 24000000000000, boss: false },
+            { n: "Iridium Prince", w: 200000000000000, target: 800000000000000, cps: 80000000000000, boss: false },
+            { n: "Platinum Sovereign", w: 650000000000000, target: 2600000000000000, cps: 260000000000000, boss: false },
+            { n: "ETERNAL PLATINUM", w: 2200000000000000, target: 8800000000000000, cps: 880000000000000, boss: true }
+        ],
+        [
+            { n: "Diamond Tycoon", w: 7000000000000000, target: 28000000000000000, cps: 2800000000000000, boss: false },
+            { n: "Crystal Duke", w: 23000000000000000, target: 92000000000000000, cps: 9200000000000000, boss: false },
+            { n: "Brilliant Monarch", w: 80000000000000000, target: 320000000000000000, cps: 32000000000000000, boss: false },
+            { n: "Diamond Pharaoh", w: 260000000000000000, target: 1040000000000000000, cps: 104000000000000000, boss: false },
+            { n: "QUANTUM DIAMOND GOD", w: 900000000000000000, target: 3600000000000000000, cps: 360000000000000000, boss: true }
+        ],
+        [
+            { n: "Emerald Warlord", w: 3000000000000000000, target: 12000000000000000000, cps: 1200000000000000000, boss: false },
+            { n: "Jade General", w: 10000000000000000000, target: 40000000000000000000, cps: 4000000000000000000, boss: false },
+            { n: "Verdant Overlord", w: 35000000000000000000, target: 140000000000000000000, cps: 14000000000000000000, boss: false },
+            { n: "Forest King", w: 115000000000000000000, target: 460000000000000000000, cps: 46000000000000000000, boss: false },
+            { n: "GAIA SUPREME", w: 380000000000000000000, target: 1520000000000000000000, cps: 152000000000000000000, boss: true }
+        ],
+        [
+            { n: "Ruby Champion", w: 1300000000000000000000, target: 5200000000000000000000, cps: 520000000000000000000, boss: false },
+            { n: "Crimson Warlord", w: 4300000000000000000000, target: 17200000000000000000000, cps: 1720000000000000000000, boss: false },
+            { n: "Blood Lord", w: 14500000000000000000000, target: 58000000000000000000000, cps: 5800000000000000000000, boss: false },
+            { n: "Inferno Emperor", w: 48000000000000000000000, target: 192000000000000000000000, cps: 19200000000000000000000, boss: false },
+            { n: "PHOENIX IMMORTAL", w: 160000000000000000000000, target: 640000000000000000000000, cps: 64000000000000000000000, boss: true }
+        ],
+        [
+            { n: "Sapphire Admiral", w: 530000000000000000000000, target: 2120000000000000000000000, cps: 212000000000000000000000, boss: false },
+            { n: "Azure Commander", w: 1800000000000000000000000, target: 7200000000000000000000000, cps: 720000000000000000000000, boss: false },
+            { n: "Tidal Sovereign", w: 6000000000000000000000000, target: 24000000000000000000000000, cps: 2400000000000000000000000, boss: false },
+            { n: "Ocean Tyrant", w: 20000000000000000000000000, target: 80000000000000000000000000, cps: 8000000000000000000000000, boss: false },
+            { n: "POSEIDON REBORN", w: 67000000000000000000000000, target: 268000000000000000000000000, cps: 26800000000000000000000000, boss: true }
+        ],
+        [
+            { n: "Mythril Sentinel", w: 220000000000000000000000000, target: 880000000000000000000000000, cps: 88000000000000000000000000, boss: false },
+            { n: "Cosmic Warden", w: 740000000000000000000000000, target: 2960000000000000000000000000, cps: 296000000000000000000000000, boss: false },
+            { n: "Starborn Emperor", w: 2500000000000000000000000000, target: 10000000000000000000000000000, cps: 1000000000000000000000000000, boss: false },
+            { n: "Reality Shaper", w: 8300000000000000000000000000, target: 33200000000000000000000000000, cps: 3320000000000000000000000000, boss: false },
+            { n: "MR HASTE CHARLIE KIRK FUSION", w: 280000000000000000000000000000000, target: 11200000000000000000000000000000000, cps: 1120000000000000000000000000000000, boss: true }
+        ]
+    ];
+
+    function loadTierUpgrades(tier) {
+        upgradeData = [];
+        upgradesByTier[tier].forEach((u, i) => {
+            const newUpgrade = {...u, lv: 0};
+            if (allTierUpgrades[tier] && allTierUpgrades[tier][i] !== undefined) {
+                newUpgrade.lv = allTierUpgrades[tier][i];
+            }
+            upgradeData.push(newUpgrade);
+        });
+        bots = botsByTier[tier];
+    }
+
+    function showOfflineEarnings(timeSeconds) {
+        const hours = Math.floor(timeSeconds / 3600);
+        const minutes = Math.floor((timeSeconds % 3600) / 60);
+        const timeStr = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+        document.getElementById('offline-time').textContent = timeStr;
+        document.getElementById('offline-amount').textContent = '+' + format(offlineEarnings);
+        document.getElementById('offline-modal').style.display = 'flex';
+    }
+
+    function claimOfflineEarnings() {
+        gold += offlineEarnings;
+        offlineEarnings = 0;
+        document.getElementById('offline-modal').style.display = 'none';
+        saveGame(); updateUI();
+    }
+
+    function resetGameState() {
+        gold = 0; gpc = 1; gps = 0; cd = 500; pMult = 1; fury = 0;
+        prestigeCount = 0; mineName = ""; unlockedTiers = [0]; currentTier = 0;
+        furyCount = 0; playtime = 0; lastSaveTime = Date.now();
+        allTierUpgrades = {};
+        loadTierUpgrades(0);
+        skins.forEach((s, i) => { s.o = (i === 0); });
+    }
+
+    function startPlaytimeCounter() {
+        if (playtimeInterval) clearInterval(playtimeInterval);
+        playtimeInterval = setInterval(() => { playtime++; updatePlaytimeDisplay(); }, 1000);
+    }
+    function updatePlaytimeDisplay() {
+        const hours = Math.floor(playtime / 3600);
+        const minutes = Math.floor((playtime % 3600) / 60);
+        const seconds = playtime % 60;
+        document.getElementById('playtime-display').textContent = `TIME: ${hours}h ${minutes}m ${seconds}s`;
+    }
+
+    function changeMineName() {
+        document.getElementById('name-modal').style.display = 'flex';
+        document.getElementById('name-input').value = mineName;
+        document.getElementById('name-input').focus();
+    }
+    function closeNameModal() { document.getElementById('name-modal').style.display = 'none'; }
+    function submitMineName() {
+        let n = document.getElementById('name-input').value;
+        if (!n) { closeNameModal(); return; }
+        forbidden.forEach(word => { let reg = new RegExp(word, 'gi'); n = n.replace(reg, "****"); });
+        mineName = n.toUpperCase();
+        saveGame(); updateUI(); closeNameModal();
+    }
+
+    function showPasswordPrompt() {
+        if (devUnlocked) { toggleDevPanel(); }
+        else {
+            document.getElementById('password-modal').style.display = 'flex';
+            document.getElementById('password-input').value = '';
+            document.getElementById('password-input').focus();
+        }
+    }
+    function closePasswordPrompt() { document.getElementById('password-modal').style.display = 'none'; }
+    function checkPassword() {
+        const input = document.getElementById('password-input').value;
+        if (input === DEV_PASSWORD) {
+            devUnlocked = true; saveGame(); closePasswordPrompt(); toggleDevPanel();
+            spawnText(window.innerWidth/2, window.innerHeight/2, "DEV UNLOCKED!", "#0f0");
+        } else {
+            gold = Math.floor(gold / 2); saveGame(); updateUI();
+            spawnText(window.innerWidth/2, window.innerHeight/2, "WRONG! -50% GOLD", "#f00");
+            closePasswordPrompt();
+        }
+    }
+    function toggleDevPanel() {
+        const p = document.getElementById('dev-panel');
+        p.style.display = p.style.display === 'block' ? 'none' : 'block';
+    }
+    function unlockAllTiers() { unlockedTiers = [0,1,2,3,4,5,6,7,8,9]; saveGame(); renderList(); updateUI(); }
+    function forceAscend() { if (prestigeCount >= 24) return; gold = ascensionTiers[prestigeCount].cost; tryAscend(); }
+
+    function handleMine(e, isBattleCoin) {
+        let now = Date.now();
+        let totalCd = cd + currentPenalty;
+        if (now - lastC < totalCd) {
+            if(isBattleCoin && inBattle) {
+                currentPenalty += 250;
+                document.getElementById('penalty-msg').style.display = 'block';
+                setTimeout(() => document.getElementById('penalty-msg').style.display = 'none', 500);
+            }
+            return;
+        }
+        lastC = now; currentPenalty = 0;
+        let m = pMult * (isUltra ? 8 : isFury ? 5 : 1);
+        let gain = gpc * m;
+        if (isBattleCoin) { pRace += gain; }
+        else {
+            gold += gain;
+            if(!isFury && !isUltra) { fury++; if(fury >= 40) { if (furyCount >= 5) { startUltraFury(); furyCount = 0; } else { startFury(); } } }
+        }
+        const ring = isBattleCoin ? document.getElementById('cd-timer-battle') : document.getElementById('cd-timer-main');
+        const coin = isBattleCoin ? document.getElementById('battle-coin') : document.getElementById('main-coin');
+        const max = isBattleCoin ? 408 : 628;
+        ring.style.transition = 'none'; ring.style.strokeDashoffset = '0'; coin.classList.add('on-cd');
+        setTimeout(() => { ring.style.transition = `stroke-dashoffset ${totalCd}ms linear`; ring.style.strokeDashoffset = max; }, 10);
+        setTimeout(() => coin.classList.remove('on-cd'), totalCd);
+        spawnText(e.clientX, e.clientY, `+${format(Math.floor(gain))}`, isUltra?'var(--ultra)':isFury?'var(--fury)':'var(--gold)');
+        updateUI();
+    }
+
+    function buyUp(i) {
+        let u = upgradeData[i];
+        let cost = Math.floor(u.c * Math.pow(1.35, u.lv));
+        if (gold >= cost) {
+            gold -= cost; u.lv++;
+            if (u.t === 'c') gpc += u.b;
+            if (u.t === 'a') gps += u.b;
+            if (u.t === 'cd') cd *= u.b;
+            saveGame(); updateUI();
+        }
+    }
+
+    function unlockTier(tier) {
+        if (unlockedTiers.includes(tier)) return;
+        if (gold >= tierData[tier].cost) {
+            gold -= tierData[tier].cost; unlockedTiers.push(tier); unlockedTiers.sort((a, b) => a - b);
+            saveGame(); renderList(); updateUI();
+            spawnText(window.innerWidth/2, window.innerHeight/2, `${tierData[tier].name.toUpperCase()} UNLOCKED!`, "var(--prestige)");
+        }
+    }
+
+    function switchTier(tier) {
+        if (!unlockedTiers.includes(tier)) return;
+        allTierUpgrades[currentTier] = upgradeData.map(u => u.lv);
+        currentTier = tier; loadTierUpgrades(tier);
+        saveGame(); renderList(); updateUI();
+    }
+
+    function startFury() {
+        isFury = true; isUltra = false; fury = 40;
+        document.getElementById('body-tag').classList.remove('ultra-active');
+        document.getElementById('body-tag').classList.add('fury-active');
+        let time = 30;
+        let iv = setInterval(() => {
+            time -= 0.1;
+            document.getElementById('fury-bar').style.width = (time/30*100) + '%';
+            document.getElementById('fury-bar').style.background = 'var(--fury)';
+            document.getElementById('fury-label').style.color = 'var(--fury)';
+            document.getElementById('fury-label').innerText = `HYPER-FURY: ${time.toFixed(1)}s`;
+            if(time <= 0 || !isFury) {
+                clearInterval(iv);
+                if (time <= 0) { furyCount++; saveGame(); }
+                isFury = false; fury = 0;
+                document.getElementById('body-tag').classList.remove('fury-active');
+                updateUI();
+            }
+        }, 100);
+    }
+
+    function startUltraFury() {
+        isUltra = true; isFury = false; fury = 0; furyCount = 0;
+        document.getElementById('body-tag').classList.remove('fury-active');
+        document.getElementById('body-tag').classList.add('ultra-active');
+        let time = 40;
+        let iv = setInterval(() => {
+            time -= 0.1;
+            document.getElementById('fury-bar').style.width = (time/40*100) + '%';
+            document.getElementById('fury-bar').style.background = 'var(--ultra)';
+            document.getElementById('fury-label').style.color = 'var(--ultra)';
+            document.getElementById('fury-label').innerText = `ULTRA-FURY: ${time.toFixed(1)}s`;
+            if(time <= 0 || !isUltra) {
+                clearInterval(iv); isUltra = false;
+                document.getElementById('body-tag').classList.remove('ultra-active');
+                saveGame(); updateUI();
+            }
+        }, 100);
+    }
+
+    function setTab(t) {
+        currentTab = t;
+        document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-' + t).classList.add('active');
+        renderList(); updateUI();
+    }
+
+    function renderList() {
+        const container = document.getElementById('list-container');
+        container.innerHTML = '';
+        if (currentTab === 'upgrades') {
+            container.innerHTML += `<div class="tier-display"><div class="tier-name">${tierData[currentTier].name}</div><div style="font-size: 0.7rem; color: #888;">Tier ${currentTier + 1} / 10</div></div>`;
+            upgradeData.forEach((u, i) => {
+                container.innerHTML += `<div id="upg-${i}" class="card" onclick="buyUp(${i})"><div class="card-h"><span>${u.n} (Lv ${u.lv})</span> <span class="cost-val">0</span></div><div class="card-sub">${u.t==='c'?'+'+format(u.b)+' Click' : u.t==='a'?'+'+format(u.b)+'/sec' : '-'+Math.round((1-u.b)*100)+'% CD'}</div></div>`;
+            });
+        } else if (currentTab === 'shop') {
+            container.innerHTML += `<div style="padding: 10px; color: #aaa; font-size: 0.85rem; margin-bottom: 15px;">Unlock new tiers to access better upgrades!</div>`;
+            tierData.forEach((t, i) => {
+                const unlocked = unlockedTiers.includes(i); const current = currentTier === i;
+                container.innerHTML += `<div id="tier-${i}" class="card ${unlocked ? 'buyable' : 'locked'}" onclick="${unlocked ? `switchTier(${i})` : `unlockTier(${i})`}"><div class="card-h"><span>${t.name}${current ? ' ⭐' : ''}</span> <span class="cost-val">${unlocked ? (current ? 'ACTIVE' : 'SWITCH') : format(t.cost)}</span></div><div class="card-sub">Tier ${i + 1} - ${unlocked ? 'Unlocked' : 'Locked'}</div></div>`;
+            });
+        } else if (currentTab === 'skins') {
+            skins.forEach((s, i) => {
+                container.innerHTML += `<div id="skin-${i}" class="card" onclick="applySkin(${i})"><div class="card-h"><span>${s.n}</span> <span class="cost-val">0</span></div><div class="card-sub">Cosmetic Skin</div></div>`;
+            });
+        } else if (currentTab === 'arena') {
+            bots.forEach((b, i) => {
+                const bossClass = b.boss ? 'boss' : ''; const bossLabel = b.boss ? '<span class="boss-badge">👑 BOSS</span>' : '';
+                container.innerHTML += `<div id="bot-${i}" class="card ${bossClass}" onclick="startBattle(${i})"><div class="card-h"><span>${b.n}${bossLabel}</span> <span class="cost-val">Wager: ${format(b.w)}</span></div><div class="card-sub">Target: ${format(b.target)} | CPS: ${format(b.cps)} | Reward: ${format(b.w * 2)}</div></div>`;
+            });
+        }
+    }
+
+    function startBattle(i) {
+        let b = bots[i];
+        if (gold < b.w || inBattle) return;
+        gold -= b.w; inBattle = true; pRace = 0; bRace = 0; battleTarget = b.target; currentPenalty = 0;
+        document.getElementById('p-race-fill').style.width = '0%'; document.getElementById('b-race-fill').style.width = '0%';
+        document.getElementById('p-race-val').innerText = `0 / ${format(b.target)}`; document.getElementById('b-race-val').innerText = `0 / ${format(b.target)}`;
+        document.getElementById('game-view').style.display = 'none'; document.getElementById('battle-view').style.display = 'flex';
+        document.getElementById('bot-name').innerText = b.n; document.getElementById('bot-stats').innerText = `CPS: ${format(b.cps)}${b.boss ? ' | 👑 BOSS 👑' : ''}`;
+        let bMsg = document.getElementById('battle-msg'); bMsg.innerText = "3...";
+        setTimeout(() => bMsg.innerText = "2...", 1000);
+        setTimeout(() => bMsg.innerText = "1...", 2000);
+        setTimeout(() => {
+            bMsg.innerText = "GO!";
+            let fightLoop = setInterval(() => {
+                if(!inBattle) { clearInterval(fightLoop); return; }
+                bRace += b.cps / 10;
+                document.getElementById('p-race-fill').style.width = (pRace/battleTarget*100) + '%';
+                document.getElementById('b-race-fill').style.width = (bRace/battleTarget*100) + '%';
+                document.getElementById('p-race-val').innerText = `${format(Math.floor(pRace))} / ${format(battleTarget)}`;
+                document.getElementById('b-race-val').innerText = `${format(Math.floor(bRace))} / ${format(battleTarget)}`;
+                if (pRace >= battleTarget || bRace >= battleTarget) {
+                    clearInterval(fightLoop);
+                    const victory = pRace >= battleTarget;
+                    if (victory) { gold += b.w * 2; bMsg.innerText = "VICTORY! +" + format(b.w * 2); bMsg.style.color = 'var(--win)'; }
+                    else { bMsg.innerText = "DEFEATED!"; bMsg.style.color = 'var(--fury)'; }
+                    setTimeout(() => {
+                        inBattle = false;
+                        document.getElementById('game-view').style.display = 'flex';
+                        document.getElementById('battle-view').style.display = 'none';
+                        bMsg.style.color = '#fff'; saveGame(); updateUI();
+                    }, 2000);
+                }
+            }, 100);
+        }, 3000);
+    }
+
+    function applySkin(i) {
+        let s = skins[i];
+        if (!s.o && gold >= s.c) { gold -= s.c; s.o = true; saveGame(); }
+        if (s.o) { document.querySelectorAll('.coin').forEach(c => { c.style.background = `radial-gradient(circle at 30% 30%, ${s.b1}, ${s.b2} 60%, ${s.b3})`; }); }
+        updateUI();
+    }
+
+    function tryAscend() {
+        if (prestigeCount >= 24) return;
+        let tier = ascensionTiers[prestigeCount];
+        if (gold >= tier.cost) {
+            gold = 0; prestigeCount++; pMult *= 2; gpc = 1; gps = 0; cd = 500;
+            allTierUpgrades = {}; upgradeData.forEach(u => u.lv = 0);
+            saveGame(); renderList(); updateUI();
+            spawnText(window.innerWidth/2, window.innerHeight/2, "ASCENDED!", "var(--prestige)");
+        }
+    }
+
+    function updateUI() {
+        let currentAscension = ascensionTiers[prestigeCount];
+        document.getElementById('gold-display').innerText = format(Math.floor(gold));
+        let m = pMult * (isUltra ? 8 : isFury ? 5 : 1);
+        document.getElementById('stat-gpc').innerText = format(Math.floor(gpc * m));
+        document.getElementById('stat-gps').innerText = format(Math.floor(gps * m));
+        document.getElementById('display-mult').innerText = pMult.toFixed(1);
+        document.getElementById('mine-name-display').innerText = mineName ? `${mineName}'S MINE` : "_____'S MINE";
+        if(!isFury && !isUltra) {
+            document.getElementById('fury-bar').style.width = (fury/40*100) + '%';
+            document.getElementById('fury-bar').style.background = 'var(--fury)';
+            document.getElementById('fury-label').style.color = 'var(--fury)';
+            document.getElementById('fury-label').innerText = `FURY CHARGE: ${Math.floor(fury/40*100)}% (${furyCount}/5 to Ultra)`;
+        }
+        document.getElementById('prestige-lvl').innerText = currentAscension.name;
+        let ascBtn = document.getElementById('ascend-btn-ui');
+        if (prestigeCount < 24) {
+            let cost = currentAscension.cost;
+            ascBtn.innerText = `🔱 ASCEND (Cost: ${format(cost)})`;
+            ascBtn.disabled = gold < cost;
+            let progress = Math.min(100, (gold / cost) * 100).toFixed(1);
+            document.getElementById('ascend-progress').innerText = `Next: ${progress}% towards Ascension`;
+        } else {
+            ascBtn.innerText = "MAX ASCENSION REACHED"; ascBtn.disabled = true;
+            document.getElementById('ascend-progress').innerText = "You are the Eternal Aureus.";
+        }
+        if (currentTab === 'upgrades') {
+            upgradeData.forEach((u, i) => {
+                let cost = Math.floor(u.c * Math.pow(1.35, u.lv));
+                let el = document.getElementById(`upg-${i}`);
+                if(el) { el.className = `card ${gold >= cost ? 'buyable' : 'locked'}`; el.querySelector('.cost-val').innerText = format(cost); el.querySelector('.card-h span').innerText = `${u.n} (Lv ${u.lv})`; }
+            });
+        } else if (currentTab === 'shop') {
+            tierData.forEach((t, i) => {
+                let el = document.getElementById(`tier-${i}`);
+                const unlocked = unlockedTiers.includes(i); const current = currentTier === i;
+                if(el) { el.className = `card ${unlocked ? 'buyable' : (gold >= t.cost ? 'buyable' : 'locked')}`; el.querySelector('.cost-val').innerText = unlocked ? (current ? 'ACTIVE' : 'SWITCH') : format(t.cost); }
+            });
+        } else if (currentTab === 'skins') {
+            skins.forEach((s, i) => {
+                let el = document.getElementById(`skin-${i}`);
+                if(el) { el.className = `card ${gold >= s.c || s.o ? 'buyable' : 'locked'}`; el.querySelector('.cost-val').innerText = s.o ? 'OWNED' : format(s.c); }
+            });
+        } else if (currentTab === 'arena') {
+            bots.forEach((b, i) => {
+                let el = document.getElementById(`bot-${i}`);
+                if(el) { const bossClass = b.boss ? 'boss' : ''; el.className = `card ${bossClass} ${gold >= b.w ? 'buyable' : 'locked'}`; }
+            });
+        }
+    }
+
+    function format(n) {
+        if (n < 1e3) return Math.floor(n);
+        if (n < 1e6) return (n/1e3).toFixed(1) + "k";
+        if (n < 1e9) return (n/1e6).toFixed(1) + "M";
+        if (n < 1e12) return (n/1e9).toFixed(1) + "B";
+        if (n < 1e15) return (n/1e12).toFixed(1) + "T";
+        if (n < 1e18) return (n/1e15).toFixed(1) + "Qa";
+        if (n < 1e21) return (n/1e18).toFixed(1) + "Qi";
+        if (n < 1e24) return (n/1e21).toFixed(1) + "Sx";
+        if (n < 1e27) return (n/1e24).toFixed(1) + "Sp";
+        if (n < 1e30) return (n/1e27).toFixed(1) + "Oc";
+        return (n/1e30).toFixed(1) + "Kirkytillion";
+    }
+
+    function spawnText(x, y, t, c) {
+        const d = document.createElement('div');
+        d.className = 'f-text'; d.style.left = x + 'px'; d.style.top = y + 'px';
+        d.style.color = c; d.innerText = t; document.body.appendChild(d);
+        setTimeout(() => d.remove(), 600);
+    }
+
+    function closeAndLockDevPanel() { document.getElementById('dev-panel').style.display = 'none'; devUnlocked = false; }
+    function setGoldFromDev() { let val = document.getElementById('dev-gold-input').value; if (val !== "" && !isNaN(val)) { gold = parseFloat(val); saveGame(); updateUI(); } }
+    function unAscend() { if (prestigeCount > 0) { prestigeCount--; pMult = Math.pow(2, prestigeCount); updateUI(); saveGame(); } else { alert("Already at lowest level!"); } }
+
+    setInterval(() => {
+        if(!inBattle) { gold += (gps * pMult * (isUltra ? 8 : isFury ? 5 : 1)) / 10; updateUI(); }
+    }, 100);
+
+    window.addEventListener('keydown', function(e) {
+        if (e.code === "Space" || e.keyCode === 32) {
+            e.preventDefault();
+            if (!spacePressed) { spacePressed = true; if (inBattle) { handleMine(e, true); } else { handleMine(e, false); } }
+        }
+    });
+    window.addEventListener('keyup', function(e) { if (e.code === "Space" || e.keyCode === 32) { spacePressed = false; } });
+
+    document.addEventListener('DOMContentLoaded', function() {
+        document.getElementById('password-input').addEventListener('keypress', function(e) { if (e.key === 'Enter') checkPassword(); });
+        document.getElementById('name-input').addEventListener('keypress', function(e) { if (e.key === 'Enter') submitMineName(); });
+    });
+
+    loadGame();
+</script>
+</body>
+</html>
